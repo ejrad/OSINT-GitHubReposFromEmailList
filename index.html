@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REPO_INTEL // MATRIX TERMINAL</title>
+  <style>
+    :root {
+      --bg: #030a04;
+      --panel: rgba(4, 16, 7, 0.86);
+      --border: #0f4d1c;
+      --green: #00ff41;
+      --green-dim: #00aa2b;
+      --green-faint: rgba(0, 255, 65, 0.12);
+      --cyan: #00ffd5;
+      --red: #ff3b5c;
+      --font: "Consolas", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--green);
+      font-family: var(--font);
+      overflow-x: hidden;
+    }
+
+    /* Matrix rain canvas */
+    #matrix-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.28;
+      pointer-events: none;
+    }
+
+    /* CRT Scanlines + Vignette */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0px,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(0, 0, 0, 0.34) 3px,
+          rgba(0, 0, 0, 0.34) 4px
+        ),
+        radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.72) 100%);
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 18px 60px;
+    }
+
+    header {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      padding: 16px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 0 22px rgba(0, 255, 65, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-shadow: 0 0 8px var(--green);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 10px;
+      height: 1.1em;
+      background: var(--green);
+      vertical-align: text-bottom;
+      margin-left: 4px;
+      animation: blink 1s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 16px;
+      font-size: 0.85rem;
+      color: var(--cyan);
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 0 18px rgba(0, 255, 65, 0.08);
+    }
+
+    .input-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    button, .file-label {
+      background: rgba(0, 35, 10, 0.9);
+      color: var(--green);
+      border: 1px solid var(--green-dim);
+      padding: 8px 14px;
+      font-family: var(--font);
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+
+    button:hover, .file-label:hover {
+      background: var(--green-faint);
+      box-shadow: 0 0 10px rgba(0, 255, 65, 0.35);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      background: #010602;
+      color: var(--green);
+      border: 1px solid var(--border);
+      padding: 10px;
+      font-family: var(--font);
+      font-size: 0.82rem;
+      resize: vertical;
+      outline: none;
+    }
+
+    textarea:focus, input[type="text"]:focus, select:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 8px rgba(0, 255, 65, 0.25);
+    }
+
+    .dropzone {
+      border: 1px dashed var(--green-dim);
+      padding: 10px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--green-dim);
+      margin-top: 10px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .dropzone.dragover {
+      background: var(--green-faint);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    input[type="text"], select {
+      background: #010602;
+      color: var(--green);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      font-family: var(--font);
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    input[type="text"] {
+      flex: 1 1 260px;
+    }
+
+    .status {
+      font-size: 0.82rem;
+      margin-top: 8px;
+      color: var(--cyan);
+    }
+
+    .status.error {
+      color: var(--red);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(15, 77, 28, 0.55);
+    }
+
+    th {
+      color: var(--cyan);
+      text-transform: uppercase;
+      font-size: 0.78rem;
+      letter-spacing: 1px;
+      border-bottom: 1px solid var(--green-dim);
+    }
+
+    tr:hover td {
+      background: rgba(0, 255, 65, 0.06);
+    }
+
+    a {
+      color: var(--green);
+      text-decoration: none;
+      border-bottom: 1px dotted var(--green-dim);
+    }
+
+    a:hover {
+      color: #b7ffca;
+      text-shadow: 0 0 6px var(--green);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      background: rgba(0, 40, 12, 0.6);
+      font-size: 0.78rem;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 30px;
+      color: var(--green-dim);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrix-bg"></canvas>
+  <div class="scanlines"></div>
+
+  <div class="container">
+    <header>
+      <div class="title">ROOT@GITHUBBOT:~/REPO_INTEL#<span class="cursor"></span></div>
+      <div class="hud-stats">
+        <span>SCHOOLS: <strong id="stat-schools">0</strong></span>
+        <span>USERS: <strong id="stat-users">0</strong></span>
+        <span>REPOS: <strong id="stat-repos">0</strong></span>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="input-controls">
+        <label class="file-label" for="file-input">[+] Upload JSON File</label>
+        <input type="file" id="file-input" accept=".json,application/json" />
+        <button id="parse-btn">[&gt;] Parse Pasted JSON</button>
+        <button id="load-local-btn">[~] Load ./repos.json</button>
+        <button id="clear-btn">[x] Clear</button>
+      </div>
+      <textarea id="json-input" placeholder='Paste repos.json content here...'></textarea>
+      <div class="dropzone" id="dropzone">DRAG &amp; DROP repos.json HERE</div>
+      <div class="status" id="status">Awaiting JSON payload...</div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <input type="text" id="search-input" placeholder="Filter by school, user, or repo..." />
+        <select id="sort-select">
+          <option value="date-desc">Sort: Latest Commit (Newest)</option>
+          <option value="date-asc">Sort: Latest Commit (Oldest)</option>
+          <option value="school-asc">Sort: School (A-Z)</option>
+          <option value="repo-asc">Sort: Repo (A-Z)</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>School</th>
+              <th>User</th>
+              <th>Repository</th>
+              <th>Latest Commit</th>
+            </tr>
+          </thead>
+          <tbody id="repo-tbody">
+            <tr><td colspan="4" class="empty">No data loaded.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Matrix rain background
+    const canvas = document.getElementById("matrix-bg");
+    const ctx = canvas.getContext("2d");
+    const chars = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const fontSize = 14;
+    let columns = 0;
+    let drops = [];
+
+    function resizeMatrix() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array(columns).fill(1);
+    }
+
+    function drawMatrix() {
+      ctx.fillStyle = "rgba(3, 10, 4, 0.08)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#00ff41";
+      ctx.font = fontSize + "px monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+
+    window.addEventListener("resize", resizeMatrix);
+    resizeMatrix();
+    setInterval(drawMatrix, 45);
+
+    // Data & UI logic
+    let entries = [];
+
+    const jsonInput = document.getElementById("json-input");
+    const fileInput = document.getElementById("file-input");
+    const dropzone = document.getElementById("dropzone");
+    const statusEl = document.getElementById("status");
+    const searchInput = document.getElementById("search-input");
+    const sortSelect = document.getElementById("sort-select");
+    const tbody = document.getElementById("repo-tbody");
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.className = isError ? "status error" : "status";
+    }
+
+    function flattenJson(data) {
+      const list = [];
+      const schools = new Set();
+      const users = new Set();
+
+      for (const [school, userMap] of Object.entries(data)) {
+        if (!userMap || typeof userMap !== "object") continue;
+        schools.add(school);
+        for (const [user, repos] of Object.entries(userMap)) {
+          if (!Array.isArray(repos)) continue;
+          users.add(user);
+          for (const repo of repos) {
+            list.push({
+              school,
+              user,
+              name: repo.name || "",
+              link: repo.link || (repo.name ? `https://github.com/${repo.name}` : "#"),
+              latest_commit_date: repo.latest_commit_date || ""
+            });
+          }
+        }
+      }
+
+      document.getElementById("stat-schools").textContent = schools.size;
+      document.getElementById("stat-users").textContent = users.size;
+      document.getElementById("stat-repos").textContent = list.length;
+      return list;
+    }
+
+    function loadJsonText(text, sourceLabel = "input") {
+      try {
+        const parsed = JSON.parse(text);
+        entries = flattenJson(parsed);
+        renderTable();
+        setStatus(`[OK] Loaded ${entries.length} entries from ${sourceLabel}.`);
+      } catch (err) {
+        setStatus(`[ERR] Invalid JSON: ${err.message}`, true);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderTable() {
+      const q = searchInput.value.trim().toLowerCase();
+      const sortBy = sortSelect.value;
+
+      let filtered = entries.filter(e =>
+        !q ||
+        e.school.toLowerCase().includes(q) ||
+        e.user.toLowerCase().includes(q) ||
+        e.name.toLowerCase().includes(q)
+      );
+
+      filtered.sort((a, b) => {
+        if (sortBy === "date-desc") {
+          return (Date.parse(b.latest_commit_date) || 0) - (Date.parse(a.latest_commit_date) || 0);
+        }
+        if (sortBy === "date-asc") {
+          return (Date.parse(a.latest_commit_date) || 0) - (Date.parse(b.latest_commit_date) || 0);
+        }
+        if (sortBy === "school-asc") {
+          return a.school.localeCompare(b.school) || a.user.localeCompare(b.user);
+        }
+        if (sortBy === "repo-asc") {
+          return a.name.localeCompare(b.name);
+        }
+        return 0;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">No matching entries.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(e => `
+        <tr>
+          <td><span class="badge">${escapeHtml(e.school)}</span></td>
+          <td>${escapeHtml(e.user)}</td>
+          <td><a href="${escapeHtml(e.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.name)}</a></td>
+          <td>${escapeHtml(e.latest_commit_date)}</td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("parse-btn").addEventListener("click", () => {
+      if (!jsonInput.value.trim()) {
+        setStatus("[ERR] Paste JSON first.", true);
+        return;
+      }
+      loadJsonText(jsonInput.value, "textarea");
+    });
+
+    document.getElementById("clear-btn").addEventListener("click", () => {
+      jsonInput.value = "";
+      entries = [];
+      document.getElementById("stat-schools").textContent = "0";
+      document.getElementById("stat-users").textContent = "0";
+      document.getElementById("stat-repos").textContent = "0";
+      renderTable();
+      setStatus("Cleared.");
+    });
+
+    document.getElementById("load-local-btn").addEventListener("click", async () => {
+      try {
+        const res = await fetch("./repos.json");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        jsonInput.value = text;
+        loadJsonText(text, "./repos.json");
+      } catch (err) {
+        setStatus("[ERR] Could not fetch ./repos.json (use Upload or Drag & Drop if opened via file://).", true);
+      }
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        jsonInput.value = reader.result;
+        loadJsonText(reader.result, file.name);
+      };
+      reader.readAsText(file);
+    });
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        jsonInput.value = reader.result;
+        loadJsonText(reader.result, file.name);
+      };
+      reader.readAsText(file);
+    });
+
+    searchInput.addEventListener("input", renderTable);
+    sortSelect.addEventListener("change", renderTable);
+  </script>
+</body>
+</html>
