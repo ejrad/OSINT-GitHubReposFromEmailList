@@ -308,12 +308,13 @@
             <tr>
               <th>School</th>
               <th>User</th>
-              <th>Repository</th>
+              <th>Repo Owner</th>
+              <th>Repo Name</th>
               <th>Latest Commit</th>
             </tr>
           </thead>
           <tbody id="repo-tbody">
-            <tr><td colspan="4" class="empty">No data loaded.</td></tr>
+            <tr><td colspan="5" class="empty">No data loaded.</td></tr>
           </tbody>
         </table>
       </div>
@@ -384,11 +385,17 @@
           if (!Array.isArray(repos)) continue;
           users.add(user);
           for (const repo of repos) {
+            const fullName = repo.name || "";
+            const slashIdx = fullName.indexOf("/");
+            const owner = slashIdx !== -1 ? fullName.slice(0, slashIdx) : "";
+            const repoName = slashIdx !== -1 ? fullName.slice(slashIdx + 1) : fullName;
             list.push({
               school,
-              user,
-              name: repo.name || "",
-              link: repo.link || (repo.name ? `https://github.com/${repo.name}` : "#"),
+              user: (repo.username && repo.username.trim()) ? repo.username.trim() : user,
+              owner,
+              repoName,
+              name: fullName,
+              link: repo.link || (fullName ? `https://github.com/${fullName}` : "#"),
               latest_commit_date: repo.latest_commit_date || ""
             });
           }
@@ -420,6 +427,16 @@
         .replace(/"/g, "&quot;");
     }
 
+    function formatDateDDMMYYYY(dateStr) {
+      if (!dateStr) return "";
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
     function renderTable() {
       const q = searchInput.value.trim().toLowerCase();
       const sortBy = sortSelect.value;
@@ -448,7 +465,7 @@
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty">No matching entries.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No matching entries.</td></tr>';
         return;
       }
 
@@ -456,8 +473,9 @@
         <tr>
           <td><span class="badge">${escapeHtml(e.school)}</span></td>
           <td>${escapeHtml(e.user)}</td>
-          <td><a href="${escapeHtml(e.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.name)}</a></td>
-          <td>${escapeHtml(e.latest_commit_date)}</td>
+          <td>${escapeHtml(e.owner)}</td>
+          <td><a href="${escapeHtml(e.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.repoName)}</a></td>
+          <td>${escapeHtml(formatDateDDMMYYYY(e.latest_commit_date))}</td>
         </tr>
       `).join("");
     }
